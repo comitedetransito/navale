@@ -561,13 +561,40 @@ function outcomesForAudience(items,audience){
  return items;
 }
 document.getElementById("deviation").addEventListener("change",()=>{renderDeviationPicker();const val=deviation.value;person.innerHTML='<option value="">Selecione...</option>';person.disabled=!val;result.className="result";result.innerHTML="";if(!val)return;audiencesForEvent(val).forEach(p=>person.add(new Option(p,p)))});
-function sortedConsequences(items){return (items||[]).flatMap(item=>String(item).replace(/\.\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/gu,".\n").split("\n").map(text=>text.trim()).filter(Boolean)).sort((a,b)=>a.localeCompare(b,"pt-BR"))}
+function sortedConsequences(items){const consequences=(items||[]).flatMap(item=>String(item).replace(/\.\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/gu,".\n").split("\n").map(text=>text.trim()).filter(Boolean));return consequences.some(item=>item.startsWith("Advertência Verbal*¹"))?consequences:consequences.sort((a,b)=>a.localeCompare(b,"pt-BR"))}
+const sapEventTitles=[
+ "Comitê de Trânsito -  Condutor SEM USO DO CINTO DE SEGURANÇA",
+ "Comitê de Trânsito -  Passageiro SEM USO DO CINTO DE SEGURANÇA",
+ "Comitê de Trânsito - USO de CELULAR durante a condução",
+ "Comitê de Trânsito - Não realizar parada obrigatória antes da PN",
+ "Comitê de Trânsito - Não cumprir procedimento de transposição de PN",
+ "Comitê de Trânsito - Manutenção preventiva vencida ou ausência de item obrigatório",
+ "Comitê de Trânsito - Não obedecer a Sinalização de trânsito",
+ "Comitê de Trânsito - Direção perigosa ou transporte irregular de carga",
+ "Comitê de Trânsito - Não conceder preferência ao pedestre",
+ "Comitê de Trânsito - Conduzir veículo com CNH incompatível",
+ "Comitê de Trânsito - Transitar em velocidade incompatível com a via",
+ "Comitê de Trânsito - Transitar em marcha ré de forma indevida",
+ "Comitê de Trânsito - Conduzir veículo mobilizado sem documentação Vale obrigatória",
+ "Comitê de Trânsito - Conduzir veículo sem documentação obrigatória do CTB",
+ "Comitê de Trânsito - Não atender agentes de trânsito ou recusar identificação",
+ "Comitê de Trânsito - Transportar carga de forma irregular",
+ "Comitê de Trânsito - Estacionamento Irregular",
+ "Comitê de Trânsito - Condição ou comportamento inseguro",
+ "Comitê de Trânsito - Descumprir fluxo de interdição de vias",
+ "Comitê de Trânsito - Descumprir restrição de circulação em horários críticos",
+ "Comitê de Trânsito - Excesso de velocidade superior a 7% e até 20%",
+ "Comitê de Trânsito - Excesso de velocidade superior a 20% e até 50%",
+ "Comitê de Trânsito - Excesso de velocidade superior a 50% ou acima de 120 km/h",
+ "Comitê de Trânsito - Ultrapassagem em local proibido"
+];
+function sapEventTitle(event){const index=allUniqueEvents().indexOf(event);return index>=0?sapEventTitles[index]:"Título do evento SAP não cadastrado"}
 function renderList(items){return items&&items.length?'<div>'+sortedConsequences(items).map(escapeHtml).join("<br>")+'</div>':'<div class="empty">Não há consequência cadastrada para esta combinação. Encaminhe para validação da área responsável.</div>'}
 function consultConsequence(){const ev=deviation.value,p=person.value,occ=occurrence.value;if(!ev||!p)return
 const k=occ,g=groupForAudience(ev,p);if(!g){result.className="result show";result.innerHTML='<div class="empty">Regra não localizada para esta combinação.</div>';return}
 const pot=g.potential,items=[...(g.outcomes[k]||[])],label=k==="first"?"1º evento":k==="second"?"1ª reincidência":"Demais reincidências";
 const potentialClass=pot.trim().toUpperCase()==="N5"?"n5":pot.trim().toUpperCase()==="N3"?"n3":"";
-result.className="result show";result.innerHTML=`<div class="result-head"><div><h2>Resultado da consulta</h2><strong>${escapeHtml(numberedEventLabel(ev))}</strong><div class="chips"><span class="chip severity ${potentialClass}">Potencial: ${escapeHtml(pot)}</span><span class="chip">${label}</span></div></div><button class="secondary" onclick="printPage('consult')">Imprimir</button></div><div class="outcomes"><div class="outcome"><h3>Envolvido</h3><strong class="involved ${potentialClass}">${escapeHtml(p)}</strong></div><div class="outcome"><h3>Consequências / encaminhamentos</h3>${renderList(items)}</div></div>`}
+result.className="result show";result.innerHTML=`<div class="result-head"><div><h2>Resultado da consulta</h2><strong>${escapeHtml(numberedEventLabel(ev))}</strong><div class="chips"><span class="chip severity ${potentialClass}">Potencial: ${escapeHtml(pot)}</span><span class="chip">${label}</span></div><p class="muted" style="margin:8px 0 0"><strong>Título do evento SAP:</strong> ${escapeHtml(sapEventTitle(ev))}</p></div><button class="secondary" onclick="printPage('consult')">Imprimir</button></div><div class="outcomes"><div class="outcome"><h3>Envolvido</h3><strong class="involved ${potentialClass}">${escapeHtml(p)}</strong></div><div class="outcome"><h3>Consequências / encaminhamentos</h3>${renderList(items)}</div></div>`}
 document.getElementById("person").addEventListener("change",consultConsequence);
 document.getElementById("occurrence").addEventListener("change",consultConsequence);
 document.getElementById("clear").addEventListener("click",()=>{deviation.value="";renderDeviationPicker();person.innerHTML='<option value="">Selecione primeiro o desvio</option>';person.disabled=true;occurrence.value="first";result.className="result";result.innerHTML=""});
@@ -589,8 +616,8 @@ function renderReport(){
  const filteredRows=visibleRuleRows.filter(r=>(!f.ev||r.ev===f.ev)&&(!f.pub||r.people.includes(f.pub)||r.a===f.pub)&&(!f.cons||allOutcomes(r).includes(f.cons))&&(!f.pot||String(r.p||"").trim().toUpperCase()===f.pot));
  const activeFilters=[f.ev,f.pub,f.cons,f.pot?"Potencial "+f.pot:""].filter(Boolean);
  window._reportFilterInfo=(activeFilters.length?"Filtros: "+activeFilters.join(" · "):"Todos os desvios, públicos e consequências")+" — "+filteredRows.length+" regra(s)";
- const consequenceRows=filteredRows.map(r=>{const potential=String(r.p||"").trim().toUpperCase(),potentialClass=potential==="N5"?"potential-n5":potential==="N3"?"potential-n3":"";return `<tr><td>${escapeHtml(numberedEventLabel(r.ev))}</td><td>${escapeHtml(r.a)}</td><td class="${potentialClass}">${escapeHtml(r.p||"")}</td><td>${(sortedConsequences(r.o.first).map(escapeHtml).join("<br>")||"Não cadastrado")}</td><td>${(sortedConsequences(r.o.second).map(escapeHtml).join("<br>")||"Não cadastrado")}</td><td>${(sortedConsequences(r.o.more).map(escapeHtml).join("<br>")||"Não cadastrado")}</td></tr>`}).join("");
- document.getElementById("reportTables").innerHTML=`<section class="report-table"><h2>Consequências por desvio e público</h2><p class="muted">${escapeHtml(window._reportFilterInfo)}</p><div class="table-wrap"><table><thead><tr><th>Desvio</th><th>Público / grupo</th><th>Potencial</th><th>1º evento</th><th>1ª reincidência</th><th>Demais reincidências</th></tr></thead><tbody>${consequenceRows||'<tr><td colspan="6" class="muted">Nenhuma regra corresponde aos filtros selecionados.</td></tr>'}</tbody></table></div></section>`;
+ const consequenceRows=filteredRows.map(r=>{const potential=String(r.p||"").trim().toUpperCase(),potentialClass=potential==="N5"?"potential-n5":potential==="N3"?"potential-n3":"";return `<tr><td>${escapeHtml(numberedEventLabel(r.ev))}</td><td>${escapeHtml(r.a)}</td><td class="${potentialClass}">${escapeHtml(r.p||"")}</td><td>${(sortedConsequences(r.o.first).map(escapeHtml).join("<br>")||"Não cadastrado")}</td><td>${(sortedConsequences(r.o.second).map(escapeHtml).join("<br>")||"Não cadastrado")}</td><td>${(sortedConsequences(r.o.more).map(escapeHtml).join("<br>")||"Não cadastrado")}</td><td>${escapeHtml(sapEventTitle(r.ev))}</td></tr>`}).join("");
+ document.getElementById("reportTables").innerHTML=`<section class="report-table"><h2>Consequências por desvio e público</h2><p class="muted">${escapeHtml(window._reportFilterInfo)}</p><div class="table-wrap"><table><thead><tr><th>Desvio</th><th>Público / grupo</th><th>Potencial</th><th>1º evento</th><th>1ª reincidência</th><th>Demais reincidências</th><th>Título para registro SAP</th></tr></thead><tbody>${consequenceRows||'<tr><td colspan="7" class="muted">Nenhuma regra corresponde aos filtros selecionados.</td></tr>'}</tbody></table></div></section>`;
 }
 function fillSelect(id,placeholder,values){
  const el=document.getElementById(id),old=el.value;
@@ -1113,7 +1140,7 @@ function applyPrintMatrix(){}
 function loadOfficialRev04Matrix(){
  const vale="Empregado | veículo mobilizado Vale";
  const contractor="Empregado | veículo mobilizado Contratada";
- const nonMobilized="Empregado | veículo não mobilizado  (particular | fornecedor | visitante)";
+ const nonMobilized="Empregado | veículo não mobilizado (particular | fornecedor | visitante)";
  const all="Empregado Vale e Contratada | Fornecedor e Visitante";
  const speed="Empregado Vale e Contratada | Fornecedor";
  const committee="Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)";
@@ -1158,7 +1185,7 @@ function loadOfficialRev04Matrix(){
   "Não atender as orientações dos Agentes de Trânsito, recusar apresentação de documentos ou deixar de prestar informações necessárias à identificação do condutor e demais passageiros;",
   "Transportar carga irregular, incluindo materiais que possam gerar poeira fugitiva sem proteção adequada",
   "ESTACIONAR OU PARAR VEÍCULO em situações irregulares, como: local proibido; afastado da guia da calçada; na contramão de direção; em área de cruzamento; interrompendo o trânsito; ultrapassando o tempo permitido no estacionamento rotativo; em desacordo com vagas preferenciais ou exclusivas; fora dos pontos indicados para embarque e desembarque; sobre calçadas, faixas de pedestres, canteiros ou divisores de pista.",
-  "Condição e/ou comportamento inseguro (Ex: Exposição voluntária ao risco de pisões e de contato com animais peçonhentos, ao permanecer deitado ou sentado no chão e em áreas de circulação).",
+     "Condição e/ou Comportamento Inseguro (que represente risco à segurança de pessoas, veículos ou instalações, em desacordo com as normas de trânsito, procedimentos internos, sinalizações ou boas práticas de segurança, exigindo orientação, correção imediata ou registro para tratamento da ocorrência)",
   "Descumprir do fluxo estabelecido para interdição de vias",
   "Descumprir a restrição de circulação de veículos e equipamentos com velocidade inferior a 20 km/h nos horários: 06h30–08h00, 11h00–13h00 e 15h30–17h00"
  ];
@@ -1204,27 +1231,33 @@ function loadOfficialRev04Matrix(){
   "Suspender a credencial de acesso ao site conduzindo veículo até tratar com a respectiva evidencia o ID SAP (registro|ação).",
   "Notificar empresa contratada."
  ];
- events.slice(4).forEach((event,index)=>{
-  const eventNumber=index+5;
-  const contractorOutcomes=[...n5Contractor];
-  if(eventNumber>=5&&eventNumber<=8)contractorOutcomes[1]=contractorOutcomes[1].replace("a empresa contratada.","a empresa contratada.");
-  if(eventNumber===6)contractorOutcomes[1]=contractorOutcomes[1].trimEnd();
-  audiences.forEach((audience,audienceIndex)=>addRule(`REV04_${String(eventNumber).padStart(2,"0")}_${audienceIndex+1}`,event,"N5",audience,audience===vale?n5Vale:audience===contractor?contractorOutcomes:n5NonMobilized));
- });
- const allOutcomes=[
-  `${feedback} Notificar contratualmente Fornecedor. Formalizar feedback com o Visitante. ${sapSingular}`,
-  `${suspend} ${feedback} Notificar contratualmente Fornecedor. Formalizar feedback com o Visitante. `,
-  `Advertir formalmente o empregado Vale. Multar contratualmente o Fornecedor. Advertir formalmente Visitante. Revogar a credencial de acesso ao site conduzindo veículo. ${sap}. `
- ];
- events.slice(17,20).forEach((event,index)=>addRule(`REV04_${String(index+18).padStart(2,"0")}`,event,"N5",all,allOutcomes));
- speedEvents=[
-  {id:"REV04_SPEED_21",label:"Excesso de velocidade (>7% e <=20%)",potential:"N5",classification:"N5",audience:speed,people:[speed],outcomes:{first:["Advertência Verbal"],second:["Advertência escrita"],more:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)"]}},
-  {id:"REV04_SPEED_22",label:"Excesso de velocidade (>20% <=50%)",potential:"N3",classification:"N3",audience:speed,people:[speed],outcomes:{first:["Advertência escrita"],second:["Suspensão de RAC"],more:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)"]}},
-  {id:"REV04_SPEED_23",label:"Excesso de velocidade (>50% e/ou >120km/h)",potential:"N3",classification:"N3",audience:speed,people:[speed],outcomes:{first:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)"],second:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)"],more:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)"]}},
-  {id:"REV04_SPEED_24",label:"Ultrapassagem em local proibido e acesso a área de manobra",potential:"N3",classification:"N3",audience:nonMobilized,people:[vale],outcomes:{first:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."],second:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."],more:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."]}},
-  {id:"REV04_24_2",label:"Ultrapassagem em local proibido e acesso a área de manobra",potential:"N3",classification:"N3",audience:contractor,people:[contractor],outcomes:{first:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."],second:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."],more:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."]}},
-  {id:"REV04_24_3",label:"Ultrapassagem em local proibido e acesso a área de manobra",potential:"N3",classification:"N3",audience:nonMobilized,people:[nonMobilized],outcomes:{first:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."],second:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."],more:["Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)."]}}
- ];
+   events.slice(4).forEach((event,index)=>{
+   const eventNumber=index+5;
+   const contractorOutcomes=[...n5Contractor];
+   if(eventNumber>=5&&eventNumber<=8)contractorOutcomes[1]=contractorOutcomes[1].replace("a empresa contratada.","a empresa contratada.");
+   if(eventNumber===6)contractorOutcomes[1]=contractorOutcomes[1].trimEnd();
+   const insecureBehaviorOutcomes=eventNumber===18?[
+    ["Advertência Verbal*¹",sap,"*¹Fica a critério do líder e/ou a medicina afastar o empregado das atividades de Risco caso seja necessário."],
+    ["Advertência Escrita"],
+    [committee]
+   ]:null;
+   audiences.forEach((audience,audienceIndex)=>addRule(`REV04_${String(eventNumber).padStart(2,"0")}_${audienceIndex+1}`,event,"N5",audience,insecureBehaviorOutcomes|| (audience===vale?n5Vale:audience===contractor?contractorOutcomes:n5NonMobilized)));
+  });
+ 
+   const speedAudiences=[vale,contractor,nonMobilized];
+  const committeeSpeed="Aplicar Comitê Pela Vida (PNR-000267 - Gestão de Condutas para SSMA)";
+  const speedDefinitions=[
+   {label:"Excesso de velocidade (>7% e <=20%)",potential:"N5",first:["Advertência Verbal"],second:["Advertência escrita"],more:[committeeSpeed]},
+   {label:"Excesso de velocidade (>20% <=50%)",potential:"N3",first:["Advertência escrita"],second:["Suspensão de RAC 02"],more:[committeeSpeed]},
+   {label:"Excesso de velocidade (>50% e/ou >120km/h)",potential:"N3",first:[committeeSpeed],second:[committeeSpeed],more:[committeeSpeed]},
+   {label:"Ultrapassagem em local proibido e acesso a área de manobra",potential:"N3",first:["Aplicar Comitê Pela Vida (PNR-000267 -Gestão de Condutas para SSMA)."],second:["Aplicar Comitê Pela Vida (PNR-000267 -Gestão de Condutas para SSMA)."],more:["Aplicar Comitê Pela Vida (PNR-000267 -Gestão de Condutas para SSMA)."]}
+  ];
+  speedEvents=speedDefinitions.flatMap((rule,index)=>speedAudiences.map((audience,audienceIndex)=>({
+   id:`REV04_SPEED_${String(index+21).padStart(2,"0")}_${audienceIndex+1}`,
+   label:rule.label,potential:rule.potential,classification:rule.potential,
+   audience,people:[audience],
+   outcomes:{first:[...rule.first],second:[...rule.second],more:[...rule.more]}
+  })));
  publics=[vale,contractor,nonMobilized,all,speed];
  hiddenDeviations=[];
  databaseAuthoritative=true;
